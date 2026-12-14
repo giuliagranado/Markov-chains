@@ -1,0 +1,30 @@
+# Ambientes virtuais Python
+venv/
+.venv/
+env/
+
+# Cache e compilados Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter / Notebooks
+.ipynb_checkpoints/
+
+# Arquivos temporários e de trabalho local
+temporario/
+*.tmp
+*.bak
+
+# Arquivos temporários do Office / Excel / Word
+~$*
+*.lnk
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

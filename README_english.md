@@ -58,39 +58,43 @@ graph TD
 Detailed methodological decisions are documented in [docs/Markov - Notas.pdf](docs/Markov%20-%20Notas.pdf).
 
 ### Sample Scope (ANTAQ)
-- **Sample:** **4,762 berthing records** across approximately **35 public terminals** at the Port of Santos (private terminals were excluded due to differences in management and operational behavior).
-- **Period:** **January 2024 to December 2025** (**105 continuous weeks** with no gaps), reindexed by vessel **arrival date** (rather than the departure/unberthing date originally used in ANTAQ's dashboard).
+- **Sample:** **4,782 records (cargo lines)** corresponding to **4,277 unique berthings (`ID Atracação`)** across **30 public berths** at the Organized Port of Santos (`BRSSZ`; private terminals were excluded due to differences in management and operational behavior).
+  - *Counting-unit rule:* because `300` vessels carried multiple cargoes during the same call (`805` cargo lines, with identical waiting time across 100% of lines sharing an `ID Atracação`), **weekly general waiting time, transition matrix $P$, and arrival rates** are computed on **unique berthings (`4,277`)**. Counting by **cargo lines (`4,782`)** is reserved for descriptive per-cargo analyses and explicitly labeled.
+- **Period:** **01/01/2024 to 04/01/2026** (**105 complete 7-day weeks** with no gaps — Week 105 completed with `01–04/01/2026`), reindexed by vessel **arrival date** (rather than the departure/unberthing date originally used in ANTAQ's dashboard).
 
-### Outlier Analysis (Skewed Distribution)
-- Because waiting times follow a strongly right-skewed distribution, the **medcouple-adjusted Tukey rule** (Hubert & Vandervieren, 2008) was applied, yielding $MC = 0.4969$, factor $k \approx 6.66$, and an upper fence of **53.2 days**.
-- **3 outliers** were identified (`95.3`, `56.2`, and `56.1` days of waiting time) and kept in the current dataset for future sensitivity analysis (with and without outliers).
-- **Cargo concentration in the upper tail:** **sugar** vessels account for **14%** of the total sample, yet represent **39%** of records above P90, **50%** above P95, and **69%** above P99.
+### Outlier Analysis and Sugar Profile (Skewed Distribution)
+- Because waiting times follow a strongly right-skewed distribution, the **medcouple-adjusted Tukey rule** (Hubert & Vandervieren, 2008) was applied:
+  - **By unique berthing (`4,277`):** $MC = 0.4501$, factor $k \approx 5.79$, upper fence of **50.58 days** → **4 outliers** (`95.28`, `56.23`, `56.12`, and `51.87` days). *(In v1 by cargo line, `4,782` records: $MC = 0.4968$, $k \approx 6.66$, fence `53.21` days → 3 outliers).* Outliers are kept in the dataset for sensitivity analysis (with and without outliers).
+- **Sugar vs. Rest rule and upper-tail concentration:** any unique berthing with at least one **sugar** cargo line is classified as **Sugar** (**662 berthings = 15.5%** of total berthings, including **14 mixed berthings** carrying sugar + another cargo); **Rest** comprises exclusively the **3,615 berthings (84.5%)** with zero sugar lines. Although accounting for **15.5%** of unique berthings (`13.8%` of cargo lines), sugar accounts for **40.2%** of berthings above P90, **52.8%** above P95, and **72.1%** above P99 (mean individual waiting time of **9.63 days** vs. **4.39 days** for Rest).
 
 ### Defined Operational States (`s0` to `s4`)
-States were defined using quantiles of weekly average waiting times (ranging from `1.97` to `11.10` days), with an open-ended upper interval for `s4`:
+States were recalibrated using quantiles of the 105 weekly average waiting times computed on **unique berthings** (ranging from `2.16` to `11.45` days; mean `5.17` days; $Q_1 = 4.06$, Median $= 4.82$, $Q_3 = 5.76$, $P_{90} = 7.02$), with an open-ended upper interval for `s4`:
 
 | State | Weekly Average Waiting Time ($t$) | Quantile Criterion | Weeks | Operational Meaning |
 | :---: | :---: | :---: | :---: | :--- |
-| **`s0`** | $t < 3.8$ days | $< Q_1$ | 25 | Fluid operation — low waiting time |
-| **`s1`** | $3.8 \le t < 4.5$ days | $Q_1$ to Median | 31 | Mild congestion — normal operation |
-| **`s2`** | $4.5 \le t < 5.5$ days | Median to $Q_3$ | 24 | Moderate congestion |
-| **`s3`** | $5.5 \le t < 7.0$ days | $Q_3$ to $P_{90}$ | 15 | High congestion |
-| **`s4`** | $t \ge 7.0$ days | $\ge P_{90}$ (upper tail) | 10 | Severe congestion / atypical events |
+| **`s0`** | $t < 4.1$ days | $< Q_1$ | 27 | Fluid operation — low waiting time |
+| **`s1`** | $4.1 \le t < 4.8$ days | $Q_1$ to Median | 25 | Mild congestion — normal operation |
+| **`s2`** | $4.8 \le t < 5.8$ days | Median to $Q_3$ | 28 | Moderate congestion |
+| **`s3`** | $5.8 \le t < 7.0$ days | $Q_3$ to $P_{90}$ | 13 | High congestion |
+| **`s4`** | $t \ge 7.0$ days | $\ge P_{90}$ (upper tail) | 12 | Severe congestion / atypical events |
 
 ### Transition Matrix $P$ and 1st-Order Markov Property Test
-From the **104 consecutive weekly transitions**, the 5×5 stochastic matrix was built and saved in [03_matriz_probabilidade_P.csv](data/dados_filtrados/03_matriz_probabilidade_P.csv):
+From the **104 consecutive weekly transitions** over **unique berthings**, the 5×5 stochastic matrix was built and saved in [matriz_P_unicas_limites_recalibrados.csv](data/dados_filtrados/v2_atracoes_unicas/atracoes_unicas/matriz_P_unicas_limites_recalibrados.csv) *(full comparison against the row-level v1 matrix — where multi-line liquid-bulk vessels underestimated the weekly mean — is available in [results/relatorio_atracoes_unicas.md](results/relatorio_atracoes_unicas.md))*:
 
 | Current State \ Next | `s0` | `s1` | `s2` | `s3` | `s4` |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`s0`** | 0.3750 | 0.4167 | 0.1667 | 0.0417 | 0.0000 |
-| **`s1`** | 0.2581 | 0.2581 | 0.2581 | 0.1935 | 0.0323 |
-| **`s2`** | 0.2500 | 0.3333 | 0.1250 | 0.2083 | 0.0833 |
-| **`s3`** | 0.0667 | 0.2667 | 0.4667 | 0.0667 | 0.1333 |
-| **`s4`** | 0.0000 | 0.1000 | 0.2000 | 0.2000 | 0.5000 |
+| **`s0`** | 0.3077 | 0.3077 | 0.2692 | 0.0769 | 0.0385 |
+| **`s1`** | 0.2800 | 0.2400 | 0.3200 | 0.1600 | 0.0000 |
+| **`s2`** | 0.3571 | 0.2143 | 0.2143 | 0.1429 | 0.0714 |
+| **`s3`** | 0.0769 | 0.3077 | 0.2308 | 0.1538 | 0.2308 |
+| **`s4`** | 0.0000 | 0.0833 | 0.3333 | 0.0833 | 0.5000 |
 
-To test whether the previous state ($t-1$) influences the next state ($t+1$) beyond the current state ($t$), a **chi-square permutation test** with **10,000 permutations** (`testandoPropiedadesM.py`) was performed:
-- **Result:** $T_{\text{obs}} = 81.15$ and **$p = 0.094$** (stable between `0.092` and `0.099` across different random seeds).
-- **Interpretation:** Since $p > 0.05$, there is no statistical evidence against the 1st-order Markov property in the aggregated dataset. The next step is to repeat the analysis segmented by **cargo type**.
+To test whether the previous state ($t-1$) influences the next state ($t+1$) beyond the current state ($t$), a **chi-square permutation test** with **10,000 permutations** (`scripts/v2_atracoes_unicas/02_matriz_geral_atracoes_unicas.py`) was performed:
+- **Result (unique berthings):** $T_{\text{obs}} = 72.13$ and **$p = 0.330$** (stable between `0.330` and `0.336` across seeds 1, 2, 3, and 42; steady-state vector $\pi = [0.250,\; 0.240,\; 0.269,\; 0.125,\; 0.115]$). *(Row-level v1: $T_{\text{obs}} = 81.15$, $p = 0.094$).*
+- **Interpretation:** Since $p > 0.05$, there is no statistical evidence against the 1st-order Markov property in the aggregated dataset. The exploratory analysis segmented by **cargo profile** (`Sugar vs. Rest` and 4 operational groups) and full theoretical checks (ergodicity, order 0 vs. 1 vs. 2, and time homogeneity) are documented in [results/relatorio_caminho_do_meio.md](results/relatorio_caminho_do_meio.md) and [results/propriedades_markov.md](results/propriedades_markov.md).
+
+### Comparative Visualization (Sugar vs. Rest and Forecast Evaluation)
+![Comparative analysis of Sugar vs. Rest and chronological forecast evaluation](results/grafico_caminho_do_meio.png)
 
 ---
 
@@ -99,19 +103,26 @@ To test whether the previous state ($t-1$) influences the next state ($t+1$) bey
 ```text
 .
 ├── data/
-│   ├── dados_brutos/        # Raw dataset extracted from ANTAQ
-│   ├── dados_filtrados/     # Cleaned data, weekly summaries, states, and matrix P
-│   └── Documentação_estatisticoAquaviario.pdf
-├── docs/                    # PIBICT proposal (Markov - PIBICT.pdf) and methodological notes (Markov - Notas.pdf)
-├── script python/
-│   ├── 01_agrupar_semanal.py
-│   ├── 02_categorizar_estados.py
-│   ├── 03_calcular_matriz_transicao.py
-│   └── testando matriz/     # Markov property permutation test (testandoPropiedadesM.py)
-├── trash/                   # Previous versions (dataset_v1) and draft notes
-├── LICENSE                  # Open-source license (MIT)
-├── README.md                # Main project documentation (Portuguese)
-└── README_english.md        # English project documentation (English)
+│   ├── dados_brutos/                      # Raw ANTAQ dataset and Jan/2026 berths
+│   └── dados_filtrados/
+│       ├── v1_linhas/                     # Archived 1st round (cargo-line level, no berth)
+│       └── v2_atracoes_unicas/            # Official 2nd round (105 complete weeks, with berth)
+│           ├── atracoes_unicas/           # General matrix CSVs on unique berthings (4,277)
+│           └── analise_caminho_do_meio/   # Cargo-group analysis and forecast CSVs
+├── scripts/
+│   ├── v1_linhas/                         # Historical 1st-round scripts (+ testando_matriz/)
+│   └── v2_atracoes_unicas/                # Official current pipeline (runnable from repo root)
+│       ├── 01_completar_semana_105.py
+│       ├── 02_matriz_geral_atracoes_unicas.py
+│       ├── 03_analise_caminho_do_meio.py
+│       └── 04_propriedades_markov.py
+├── results/                               # Generated reports (.md) and charts (.png)
+├── docs/                                  # PIBICT proposal, methodological notes, and ANTAQ data dictionary
+├── .gitignore                             # Ignores cache (__pycache__), venv, and temp files
+├── requirements.txt                       # Python dependencies
+├── LICENSE                                # Open-source license (MIT)
+├── README.md                              # Main project documentation (Portuguese)
+└── README_english.md                      # English project documentation (English)
 ```
 
 ---
@@ -142,15 +153,16 @@ Have **Python 3.10+** and **Git** installed on your machine.
 
 3. **Install dependencies:**
    ```bash
-   pip install numpy pandas matplotlib seaborn
+   pip install -r requirements.txt
    ```
 
-4. **Run the script pipeline in `script python/`:**
-   Scripts `01` through `03` read and write CSV files in the current working directory (reference input/output files are located in `data/dados_filtrados/`):
-   1. `script python/01_agrupar_semanal.py` — groups `00_Dados_Modelados.csv` into 7-day weeks starting from `01/01/2024` and computes the weekly average waiting time.
-   2. `script python/02_categorizar_estados.py` — classifies weekly averages into the 5 operational states (`s0` to `s4`).
-   3. `script python/03_calcular_matriz_transicao.py` — generates the absolute frequency matrix, the transition probability matrix $P$, and the transitions table.
-   4. `script python/testando matriz/testandoPropiedadesM.py` — runs the permutation test (10,000 permutations) on `permutacao.CSV` to evaluate the 1st-order Markov property.
+4. **Run the official pipeline in `scripts/v2_atracoes_unicas/` (from the repository root):**
+   1. `python scripts/v2_atracoes_unicas/01_completar_semana_105.py` — ensures Week 105 is complete (`29/12/2025` to `04/01/2026`) in `data/dados_filtrados/v2_atracoes_unicas/00_Analise_Exploratoria_com_Berco.csv`.
+   2. `python scripts/v2_atracoes_unicas/02_matriz_geral_atracoes_unicas.py` — builds the general transition matrix $P$ on **unique berthings (`4,277`)**, compares with the cargo-line count (`4,782`), recomputes medcouple outliers, and runs the 1st-order Markov permutation test.
+   3. `python scripts/v2_atracoes_unicas/03_analise_caminho_do_meio.py` — runs the 5-step cargo-profile analysis (`Sugar vs. Rest` and 4 operational groups), chronological forecast evaluation, and generates `results/grafico_caminho_do_meio.png`.
+   4. `python scripts/v2_atracoes_unicas/04_propriedades_markov.py` — checks ergodicity, steady-state distribution, return/first-passage times, Markov order tests (0 vs. 1 vs. 2), and time homogeneity (2024 vs. 2025 and harvest vs. off-season), saving `results/propriedades_markov.md`.
+
+   *(Historical 1st-round cargo-line scripts are archived in `scripts/v1_linhas/`, with data in `data/dados_filtrados/v1_linhas/`.)*
 
 ---
 
@@ -169,12 +181,13 @@ The execution timeline for the CEETEPS Scientific Initiation grant covers the pe
 
 ### Repository Checklist
 - [x] Drafting of the research proposal and award of the CEETEPS grant.
-- [x] Setting up the repository on GitHub.
-- [x] Literature review and organization of the ANTAQ dataset (public terminals, 2024–2025) in the `data/` folder.
-- [x] Exploratory analysis, outlier analysis (*medcouple-adjusted Tukey rule*), and definition of operational states (`s0`–`s4`).
-- [x] Implementation of the probability matrix $P$ and the Markov property permutation test in Python (`script python/`).
-- [ ] Segmented analysis by cargo profile and sensitivity test with/without outliers.
-- [ ] Train/test split (80/20), steady-state vector computation, simulations, and validation via MAPE error.
+- [x] Repository structuring and standardization on GitHub (`data/`, `scripts/`, `results/`, `docs/`).
+- [x] Literature review and organization of the ANTAQ dataset (30 public berths, 105 complete weeks, 2024–2026).
+- [x] Exploratory analysis, `ID Atracação` deduplication, outlier analysis (*medcouple-adjusted Tukey rule*), and definition of operational states (`s0`–`s4`).
+- [x] Implementation of transition matrix $P$, steady-state vector ($\pi$), permutation test, Markov order tests (0 vs. 1 vs. 2), and time-homogeneity checks.
+- [x] Cargo-profile segmented analysis (`Sugar vs. Rest` and 4 operational groups) with chronological forecast evaluation.
+- [ ] Sensitivity analysis with/without outliers and weekly mean vs. median comparison.
+- [ ] Final validation (train-only quantiles, MAPE error, and baselines) and integration with berth-level Queueing Theory ($\lambda$, $\mu$, $\rho$).
 - [ ] Final report writing and paper submission for the 41st ANPET Congress (2027).
 
 ## 📖 Key References
